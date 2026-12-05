@@ -35,7 +35,12 @@ def kaggle_download(*args):
     output = result.stderr + result.stdout
     if result.returncode and "429 Client Error" in output:
         raise KaggleRateLimited("Kaggle download rate limit reached")
-    if result.returncode and "403 Client Error" in output:
+    if result.returncode and (
+        "403 Client Error" in output
+        or (args[:2] == ("kernels", "output")
+            and "Cannot access kernel " in output
+            and "Permission 'kernels.get' was denied" in output)
+    ):
         raise KaggleSourceForbidden("Kaggle denied access to this source")
     if result.returncode and "404 Client Error" in output:
         raise KaggleSourceNotFound("Kaggle source or output was not found")

@@ -31,6 +31,28 @@ class DiscoveryTests(unittest.TestCase):
             with self.assertRaises(subprocess.CalledProcessError):
                 sync.kaggle_download("kernels", "output", "broken/notebook")
 
+    def test_cli_kernel_permission_message_is_source_specific(self):
+        message = ("Cannot access kernel 'owner/notebook' "
+                   "(Permission 'kernels.get' was denied).")
+        with patch.object(sync.subprocess, "run", return_value=subprocess.CompletedProcess([], 1, "", message)):
+            with self.assertRaises(sync.KaggleSourceForbidden):
+                sync.kaggle_download("kernels", "output", "owner/notebook")
+            with self.assertRaises(subprocess.CalledProcessError):
+                sync.kaggle_download("datasets", "download", "owner/dataset")
+
+    def test_inaccessible_notebook_does_not_stop_discovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with (patch.object(discovery, "OUTPUT", root),
+                  patch.object(discovery, "DISCOVERED", root / "references.json"),
+                  patch.object(discovery, "load_references", return_value={}),
+                  patch.object(discovery, "discussion_references", return_value=([], [])),
+                  patch.object(discovery, "search_datasets", return_value=[]),
+                  patch.object(discovery, "search_notebooks", return_value={"owner/notebook": None}),
+                  patch.object(discovery, "load_puzzles", return_value={}),
+                  patch.object(discovery, "inspect_notebook", side_effect=sync.KaggleSourceForbidden("denied"))):
+                self.assertFalse(discovery.discover(1))
+
 
 if __name__ == "__main__":
     unittest.main()
